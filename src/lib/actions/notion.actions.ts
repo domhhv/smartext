@@ -1,6 +1,7 @@
 'use server';
 
 import { auth, clerkClient } from '@clerk/nextjs/server';
+import { APIErrorCode, APIResponseError } from '@notionhq/client';
 import * as Sentry from '@sentry/nextjs';
 import { revalidatePath } from 'next/cache';
 
@@ -8,6 +9,10 @@ import createNotionOAuthClient from '@/lib/utils/create-notion-oauth-client';
 import { decryptKey } from '@/lib/utils/encryption';
 import getNotionConnection from '@/lib/utils/get-notion-connection';
 import getNotionOAuthCredentials from '@/lib/utils/get-notion-oauth-credentials';
+
+function isTokenAlreadyRevoked(error: unknown) {
+  return APIResponseError.isAPIResponseError(error) && error.code === APIErrorCode.Unauthorized;
+}
 
 export async function disconnectNotion() {
   const { userId } = await auth();
@@ -30,8 +35,12 @@ export async function disconnectNotion() {
         token: decryptKey(connection.accessToken),
       });
     } catch (error) {
-      Sentry.captureException(error);
-      console.error('Notion token revocation failed: ', error);
+      if (!isTokenAlreadyRevoked(error)) {
+        Sentry.captureException(error);
+        console.error('Notion token revocation failed: ', error);
+
+        throw error;
+      }
     }
   }
 

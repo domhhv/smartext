@@ -4,10 +4,10 @@ export const notionConnectionSchema = z.object({
   accessToken: z.string().nonempty(),
   botId: z.string(),
   connectedAt: z.string(),
-  refreshToken: z.string().nullable(),
-  workspaceIcon: z.string().nullable(),
+  refreshToken: z.string().nullable().default(null),
+  workspaceIcon: z.string().nullable().default(null),
   workspaceId: z.string(),
-  workspaceName: z.string().nullable(),
+  workspaceName: z.string().nullable().default(null),
 });
 
 export type NotionConnection = z.infer<typeof notionConnectionSchema>;

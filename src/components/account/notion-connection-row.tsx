@@ -1,4 +1,5 @@
 import { CircleXIcon, CircleAlertIcon, CircleCheckIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import * as React from 'react';
 
 import NotionIcon from '@/components/icons/notion';
@@ -7,6 +8,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import QuantumLoader from '@/components/ui/quantum-loader';
 import { disconnectNotion } from '@/lib/actions/notion.actions';
+import useEventListener from '@/lib/hooks/use-event-listener';
 import type { NotionConnectionStatus, NotionConnectionSummary } from '@/lib/models/notion-connection.model';
 
 type NotionConnectionRowProps = {
@@ -39,7 +41,12 @@ export default function NotionConnectionRow({ connection, status }: NotionConnec
   const [isDisconnecting, setIsDisconnecting] = React.useState(false);
   const [disconnectError, setDisconnectError] = React.useState<string | null>(null);
   const { confirm } = useConfirm();
-  const statusAlert = status ? statusAlerts[status] : null;
+  const router = useRouter();
+  const statusAlert = status && (status !== 'connected' || connection) ? statusAlerts[status] : null;
+
+  useEventListener('focus', () => {
+    router.refresh();
+  });
 
   async function onDisconnect() {
     const confirmed = await confirm({
@@ -60,7 +67,9 @@ export default function NotionConnectionRow({ connection, status }: NotionConnec
       setDisconnectError(null);
       await disconnectNotion();
     } catch {
-      setDisconnectError('Failed to disconnect Notion. Please try again.');
+      setDisconnectError(
+        'Failed to revoke Smartext access in Notion. Your connection was kept so you can try again later.'
+      );
     } finally {
       setIsDisconnecting(false);
     }

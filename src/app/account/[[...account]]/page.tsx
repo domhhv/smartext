@@ -14,7 +14,11 @@ function parseNotionStatus(value: string | string[] | undefined) {
   );
 }
 
-export default async function AccountPage({ searchParams }: PageProps<'/account/[[...account]]'>) {
+type AccountPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function AccountPage({ searchParams }: AccountPageProps) {
   const [user, { notion }] = await Promise.all([currentUser(), searchParams]);
   const hasOpenaiApiKey = Boolean(user?.privateMetadata.openaiApiKey);
   const hasClaudeApiKey = Boolean(user?.privateMetadata.claudeApiKey);
