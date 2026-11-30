@@ -46,8 +46,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import useIsMobile from '@/lib/hooks/use-is-mobile';
-import type { DocumentItem } from '@/lib/models/document.model';
-import type { FolderItem } from '@/lib/models/folder.model';
+import type { FileItem } from '@/lib/models/file.model';
 import type { FolderNode } from '@/lib/utils/build-directory-tree';
 import cn from '@/lib/utils/cn';
 import getFolderSubtreeIds from '@/lib/utils/get-folder-subtree-ids';
@@ -56,7 +55,7 @@ const HOVER_EXPAND_DELAY = 500;
 const SIDEBAR_DIRECTORY_DND_ID = 'sidebar-directory-tree';
 
 type SidebarDirectoryTreeProps = {
-  documents: DocumentItem[];
+  documents: FileItem[];
   folders: FolderNode[];
 };
 
@@ -254,7 +253,7 @@ function SidebarRootDropItem() {
   );
 }
 
-function SidebarDocumentItem({ document }: { document: DocumentItem }) {
+function SidebarDocumentItem({ document }: { document: FileItem }) {
   const isMobile = useIsMobile();
   const { toggleSidebar } = useSidebar();
   const { activeDocument, documentIdBeingRemoved, setDocumentIdInteractedWith } = useDocument();
@@ -275,8 +274,8 @@ function SidebarDocumentItem({ document }: { document: DocumentItem }) {
     data: {
       id: document.id,
       kind: 'document',
-      label: document.title || 'Untitled Document',
-      parentId: document.folderId ?? null,
+      label: document.name || 'Untitled Document',
+      parentId: document.parentId ?? null,
     } satisfies DirectoryDragData,
   });
   const activeDragData = getDirectoryDragData(active?.data.current);
@@ -692,7 +691,7 @@ function isSameDirectoryItem(data: DirectoryDragData | null, kind: DirectoryDrag
   return data?.kind === kind && data.id === id;
 }
 
-function canDropIntoFolder(dragData: DirectoryDragData, destinationFolderId: string, folders: FolderItem[]) {
+function canDropIntoFolder(dragData: DirectoryDragData, destinationFolderId: string, folders: FileItem[]) {
   if (dragData.parentId === destinationFolderId) {
     return false;
   }

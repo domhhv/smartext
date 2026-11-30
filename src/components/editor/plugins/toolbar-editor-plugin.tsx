@@ -470,8 +470,8 @@ export default function ToolbarEditorPlugin() {
         toast.success('Document saved successfully');
       } catch (error) {
         Sentry.captureException(error);
-        console.error(`Error ${activeDocument.title || 'Untitled Document'} document: `, error);
-        toast.error(`Error ${activeDocument.title || 'Untitled Document'} document`, {
+        console.error(`Error ${activeDocument.name || 'Untitled Document'} document: `, error);
+        toast.error(`Error ${activeDocument.name || 'Untitled Document'} document`, {
           description: getErrorMessage(error),
         });
       } finally {
@@ -489,14 +489,14 @@ export default function ToolbarEditorPlugin() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${activeDocument?.title || 'Untitled Document'}.md`;
+      link.download = `${activeDocument?.name || 'Untitled Document'}.md`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       toast.success('Markdown file exported successfully');
     });
-  }, [editor, activeDocument?.title]);
+  }, [editor, activeDocument?.name]);
 
   const copyEditorMarkdown = React.useCallback(() => {
     editor.read(() => {
@@ -571,7 +571,7 @@ export default function ToolbarEditorPlugin() {
           disabled={isSavingActiveDocument || !hasUnsavedEditorChanges || !isSignedIn}
           tooltip={
             activeDocument
-              ? `Save changes to ${activeDocument.title || 'Untitled Document'}`
+              ? `Save changes to ${activeDocument.name || 'Untitled Document'}`
               : 'Save this content as a new document'
           }
         >

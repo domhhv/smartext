@@ -43,14 +43,13 @@ import { Spinner } from '@/components/ui/spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import useIsMobile from '@/lib/hooks/use-is-mobile';
 import useTooltipGroup from '@/lib/hooks/use-tooltip-group';
-import type { DocumentItem } from '@/lib/models/document.model';
-import type { FolderItem } from '@/lib/models/folder.model';
+import type { FileItem } from '@/lib/models/file.model';
 import buildDirectoryTree from '@/lib/utils/build-directory-tree';
 import cn from '@/lib/utils/cn';
 
 type SidebarProps = {
-  documents: DocumentItem[];
-  folders: FolderItem[];
+  documents: FileItem[];
+  folders: FileItem[];
   isAuthenticated: boolean;
   isDirectoryError: boolean;
 };

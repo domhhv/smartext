@@ -1,6 +1,6 @@
-import type { FolderItem } from '@/lib/models/folder.model';
+import type { FileItem } from '@/lib/models/file.model';
 
-export default function getFolderSubtreeIds(folders: FolderItem[], rootFolderId: string) {
+export default function getFolderSubtreeIds(folders: FileItem[], rootFolderId: string) {
   const childIdsByParentId = new Map<string, string[]>();
 
   for (const folder of folders) {

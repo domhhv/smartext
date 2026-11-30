@@ -5,14 +5,14 @@ import camelcaseKeys from 'camelcase-keys';
 import decamelizeKeys from 'decamelize-keys';
 import { revalidatePath } from 'next/cache';
 
-import type { DocumentsInsert, DocumentsUpdate } from '@/lib/models/document.model';
+import type { FilesInsert, FilesUpdate } from '@/lib/models/file.model';
 import createClerkSupabaseClientSsr from '@/lib/utils/create-clerk-supabase-ssr-client';
 import removeStoragePrefix from '@/lib/utils/remove-storage-prefix';
 
-export async function createDocument(body: DocumentsInsert) {
+export async function createDocument(body: FilesInsert) {
   const client = await createClerkSupabaseClientSsr();
 
-  const { data, error } = await client.from('documents').insert(decamelizeKeys(body)).select();
+  const { data, error } = await client.from('files').insert(decamelizeKeys(body)).select();
 
   if (error) {
     throw error;
@@ -26,7 +26,7 @@ export async function createDocument(body: DocumentsInsert) {
 export async function removeDocument(documentId: string) {
   const client = await createClerkSupabaseClientSsr();
 
-  const { error } = await client.from('documents').delete().eq('id', documentId);
+  const { error } = await client.from('files').delete().eq('id', documentId);
 
   if (error) {
     throw error;
@@ -41,10 +41,10 @@ export async function removeDocument(documentId: string) {
   revalidatePath('/');
 }
 
-export async function updateDocument(documentId: string, body: DocumentsUpdate) {
+export async function updateDocument(documentId: string, body: FilesUpdate) {
   const client = await createClerkSupabaseClientSsr();
 
-  const { error } = await client.from('documents').update(decamelizeKeys(body)).eq('id', documentId).select();
+  const { error } = await client.from('files').update(decamelizeKeys(body)).eq('id', documentId).select();
 
   if (error) {
     throw error;

@@ -23,22 +23,13 @@ export async function POST(request: NextRequest) {
 
     await removeStoragePrefix(client, userId);
 
-    const { error: documentsError } = await client.from('documents').delete().eq('user_id', userId);
+    const { error } = await client.from('files').delete().eq('user_id', userId);
 
-    if (documentsError) {
-      Sentry.captureException(documentsError);
-      console.error('Error removing documents of deleted user: ', documentsError);
+    if (error) {
+      Sentry.captureException(error);
+      console.error('Error removing files of deleted user: ', error);
 
-      return new Response('Failed to remove user documents', { status: 500 });
-    }
-
-    const { error: foldersError } = await client.from('folders').delete().eq('user_id', userId);
-
-    if (foldersError) {
-      Sentry.captureException(foldersError);
-      console.error('Error removing folders of deleted user: ', foldersError);
-
-      return new Response('Failed to remove user folders', { status: 500 });
+      return new Response('Failed to remove user files', { status: 500 });
     }
   }
 

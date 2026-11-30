@@ -76,8 +76,8 @@ export default function PasteMarkdownDialog({ onOpenChange, open, parentFolderId
       const editorState = convertMarkdownToEditorState(content);
       const { id } = await createDocument({
         content: editorState,
-        folderId: parentFolderId ?? null,
-        title: title.trim() || 'Untitled Document',
+        name: title.trim() || 'Untitled Document',
+        parentId: parentFolderId ?? null,
       });
 
       posthog.capture('document_imported_from_markdown', { documentId: id });
