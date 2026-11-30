@@ -1,17 +1,16 @@
-import type { DocumentItem } from '@/lib/models/document.model';
-import type { FolderItem } from '@/lib/models/folder.model';
+import type { FileItem } from '@/lib/models/file.model';
 
-export type FolderNode = FolderItem & {
-  documents: DocumentItem[];
+export type FolderNode = FileItem & {
+  documents: FileItem[];
   subfolders: FolderNode[];
 };
 
 export type DirectoryTree = {
-  documents: DocumentItem[];
+  documents: FileItem[];
   folders: FolderNode[];
 };
 
-export default function buildDirectoryTree(folders: FolderItem[], documents: DocumentItem[]): DirectoryTree {
+export default function buildDirectoryTree(folders: FileItem[], documents: FileItem[]): DirectoryTree {
   const nodesById = new Map<string, FolderNode>(
     folders.map((folder) => {
       return [folder.id, { ...folder, documents: [], subfolders: [] }];
@@ -30,10 +29,10 @@ export default function buildDirectoryTree(folders: FolderItem[], documents: Doc
     }
   }
 
-  const rootDocuments: DocumentItem[] = [];
+  const rootDocuments: FileItem[] = [];
 
   for (const document of documents) {
-    const parent = document.folderId ? nodesById.get(document.folderId) : undefined;
+    const parent = document.parentId ? nodesById.get(document.parentId) : undefined;
 
     if (parent) {
       parent.documents.push(document);

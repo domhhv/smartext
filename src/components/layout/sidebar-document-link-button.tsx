@@ -18,10 +18,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import useIsMobile from '@/lib/hooks/use-is-mobile';
-import type { DocumentItem } from '@/lib/models/document.model';
+import type { FileItem } from '@/lib/models/file.model';
 import cn from '@/lib/utils/cn';
 
-export default function SidebarDocumentLinkButton({ document }: { document: DocumentItem }) {
+export default function SidebarDocumentLinkButton({ document }: { document: FileItem }) {
   const { pending } = useLinkStatus();
   const {
     activeDocument,
@@ -54,7 +54,7 @@ export default function SidebarDocumentLinkButton({ document }: { document: Docu
       >
         <FileIcon className="size-4 shrink-0" />
         <p className="flex-1 overflow-hidden text-left text-sm font-medium text-ellipsis">
-          {document.title || 'Untitled Document'}
+          {document.name || 'Untitled Document'}
         </p>
         {(pending || documentIdBeingRemoved === document.id) && (
           <LoaderCircleIcon className="size-4 min-w-4 animate-spin" />
@@ -102,7 +102,7 @@ export default function SidebarDocumentLinkButton({ document }: { document: Docu
           </DropdownMenuItem>
           <DropdownMenuItem
             className="space-x-2"
-            disabled={!document.folderId && folders.length === 0}
+            disabled={!document.parentId && folders.length === 0}
             onClick={() => {
               openMoveDialog({ id: document.id, kind: 'document' });
             }}

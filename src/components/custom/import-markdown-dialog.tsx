@@ -57,8 +57,8 @@ export default function ImportMarkdownDialog({ onOpenChange, open, parentFolderI
       const title = file.name.replace(/\.(md|markdown)$/i, '');
       const { id } = await createDocument({
         content: editorState,
-        folderId: parentFolderId ?? null,
-        title,
+        name: title,
+        parentId: parentFolderId ?? null,
       });
 
       posthog.capture('document_imported_from_markdown', { documentId: id });

@@ -30,8 +30,7 @@ import { Select, SelectItem, SelectValue, SelectContent, SelectTrigger } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { createDocument, removeDocument, updateDocument } from '@/lib/actions/document.actions';
 import { createFolder, removeFolder, updateFolder } from '@/lib/actions/folder.actions';
-import type { DocumentItem } from '@/lib/models/document.model';
-import type { FolderItem } from '@/lib/models/folder.model';
+import type { FileItem } from '@/lib/models/file.model';
 import buildDirectoryTree, { type FolderNode } from '@/lib/utils/build-directory-tree';
 import getErrorMessage from '@/lib/utils/get-error-message';
 import getFolderSubtreeIds from '@/lib/utils/get-folder-subtree-ids';
@@ -53,7 +52,7 @@ type MoveDirectoryItemOptions = MoveDialogTarget & {
 };
 
 type DocumentContextType = {
-  activeDocument: DocumentItem | null;
+  activeDocument: FileItem | null;
   activeDropdownDocumentId: string | null;
   activeDropdownFolderId: string | null;
   documentIdBeingRemoved: string | null;
@@ -61,7 +60,7 @@ type DocumentContextType = {
   expandedFolderIds: ReadonlySet<string>;
   folderIdBeingRemoved: string | null;
   folderIdInteractedWith: string;
-  folders: FolderItem[];
+  folders: FileItem[];
   hasUnsavedEditorChanges: boolean;
   isEditorEmpty: boolean;
   closeActiveDocument: () => void;
@@ -94,12 +93,12 @@ export function useDocument(): DocumentContextType {
 
 const documentFormSchema = z.object({
   description: z.string().max(1000, 'Description is too long').optional(),
-  title: z.string().max(255, 'Title is too long').optional(),
+  name: z.string().max(255, 'Title is too long').optional(),
 });
 
 type DocumentProviderProps = PropsWithChildren<{
-  documents: DocumentItem[];
-  folders: FolderItem[];
+  documents: FileItem[];
+  folders: FileItem[];
   isAuthenticated: boolean;
 }>;
 
@@ -112,7 +111,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
     resolver: zodResolver(documentFormSchema),
     defaultValues: {
       description: '',
-      title: '',
+      name: '',
     },
   });
 
@@ -123,7 +122,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
   const [folderIdBeingEdited, setFolderIdBeingEdited] = React.useState('');
   const [documentIdBeingRemoved, setDocumentIdBeingRemoved] = React.useState('');
   const [folderIdBeingRemoved, setFolderIdBeingRemoved] = React.useState('');
-  const [activeDocument, setActiveDocument] = React.useState<DocumentItem | null>(null);
+  const [activeDocument, setActiveDocument] = React.useState<FileItem | null>(null);
   const [activeDropdownDocumentId, setActiveDropdownDocumentId] = React.useState('');
   const [activeDropdownFolderId, setActiveDropdownFolderId] = React.useState('');
   const [documentIdInteractedWith, setDocumentIdInteractedWith] = React.useState('');
@@ -234,8 +233,8 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
   );
 
   React.useEffect(() => {
-    if (activeDocument?.folderId) {
-      expandFolderAndAncestors(activeDocument.folderId);
+    if (activeDocument?.parentId) {
+      expandFolderAndAncestors(activeDocument.parentId);
     }
   }, [activeDocument, expandFolderAndAncestors]);
 
@@ -289,7 +288,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
       setIsDialogOpen(true);
 
       if (!documentIdInteractedWith) {
-        form.setValue('title', '');
+        form.setValue('name', '');
         form.setValue('description', '');
       } else {
         const document = documents.find((doc) => {
@@ -297,7 +296,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
         });
 
         if (document) {
-          form.setValue('title', document.title || '');
+          form.setValue('name', document.name || '');
           form.setValue('description', document.description || '');
         }
       }
@@ -322,7 +321,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
         return folder.id === folderIdToEdit;
       });
 
-      form.setValue('title', folderBeingEdited?.name || '');
+      form.setValue('name', folderBeingEdited?.name || '');
       form.setValue('description', '');
     },
     [folderIdInteractedWith, form, folders]
@@ -340,7 +339,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
         target.kind === 'document'
           ? documents.find((document) => {
               return document.id === target.id;
-            })?.folderId
+            })?.parentId
           : folders.find((folder) => {
               return folder.id === target.id;
             })?.parentId;
@@ -353,7 +352,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
 
   async function onDialogFormSubmit(values: z.infer<typeof documentFormSchema>) {
     if (dialogEntity === 'folder') {
-      const name = values.title?.trim() || 'Untitled Folder';
+      const name = values.name?.trim() || 'Untitled Folder';
 
       try {
         setIsSavingDialog(true);
@@ -409,7 +408,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
           const { id } = await createDocument({
             ...values,
             content: hasTextContent ? JSON.stringify(editor.getEditorState()) : null,
-            folderId: dialogParentFolderId,
+            parentId: dialogParentFolderId,
           });
           posthog.capture('document_created', {
             documentId: id,
@@ -473,7 +472,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
       setIsMovingToFolder(true);
 
       if (moveDialogTarget.kind === 'document') {
-        await updateDocument(moveDialogTarget.id, { folderId: destinationId });
+        await updateDocument(moveDialogTarget.id, { parentId: destinationId });
         posthog.capture('document_moved_to_folder', {
           documentId: moveDialogTarget.id,
           folderId: destinationId,
@@ -606,7 +605,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
       try {
         const removedFolderIds = getFolderSubtreeIds(folders, folderId);
 
-        if (activeDocument?.folderId && removedFolderIds.has(activeDocument.folderId)) {
+        if (activeDocument?.parentId && removedFolderIds.has(activeDocument.parentId)) {
           closeActiveDocument();
         }
 
@@ -649,11 +648,11 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
             return item.id === id;
           });
 
-          if (!document || (document.folderId ?? null) === destinationFolderId) {
+          if (!document || (document.parentId ?? null) === destinationFolderId) {
             return;
           }
 
-          await updateDocument(id, { folderId: destinationFolderId });
+          await updateDocument(id, { parentId: destinationFolderId });
           posthog.capture('document_moved_to_folder', {
             documentId: id,
             folderId: destinationFolderId,
@@ -710,7 +709,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
           continue;
         }
 
-        options.push({ depth, id: node.id, name: node.name });
+        options.push({ depth, id: node.id, name: node.name || 'Untitled Folder' });
         visit(node.subfolders, depth + 1);
       }
     }
@@ -731,8 +730,8 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
       });
 
       return {
-        currentParentId: document?.folderId ?? null,
-        name: document?.title || 'Untitled Document',
+        currentParentId: document?.parentId ?? null,
+        name: document?.name || 'Untitled Document',
       };
     }
 
@@ -831,7 +830,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
                   </DialogTitle>
                 </DialogHeader>
                 <FormField
-                  name="title"
+                  name="name"
                   control={form.control}
                   render={({ field }) => {
                     return (

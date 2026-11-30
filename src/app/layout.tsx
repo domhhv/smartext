@@ -73,9 +73,10 @@ const getFolders = React.cache(async (userId: string | null) => {
   try {
     const client = await createClerkSupabaseSsrClient();
     const { data, error } = await client
-      .from('folders')
+      .from('files')
       .select('*')
       .eq('user_id', userId)
+      .eq('type', 'folder')
       .order('name', { ascending: true });
 
     if (error) {
@@ -112,9 +113,10 @@ const getDocuments = React.cache(async (userId: string | null) => {
   try {
     const client = await createClerkSupabaseSsrClient();
     const { data, error } = await client
-      .from('documents')
+      .from('files')
       .select('*')
       .eq('user_id', userId)
+      .eq('type', 'file')
       .order('created_at', { ascending: false });
 
     if (error) {

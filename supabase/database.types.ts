@@ -1113,84 +1113,52 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
-      [_ in never]: never;
+      file_type: 'file' | 'folder';
     };
     Functions: {
       [_ in never]: never;
     };
     Tables: {
-      documents: {
+      files: {
         Insert: {
           content?: Json | null;
           created_at?: string;
           description?: string | null;
-          folder_id?: string | null;
           id?: string;
-          title?: string | null;
-          updated_at?: string | null;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            columns: ['folder_id'];
-            foreignKeyName: 'documents_folder_id_fkey';
-            isOneToOne: false;
-            referencedColumns: ['id'];
-            referencedRelation: 'folders';
-          },
-        ];
-        Row: {
-          content: Json | null;
-          created_at: string;
-          description: string | null;
-          folder_id: string | null;
-          id: string;
-          title: string | null;
-          updated_at: string | null;
-          user_id: string;
-        };
-        Update: {
-          content?: Json | null;
-          created_at?: string;
-          description?: string | null;
-          folder_id?: string | null;
-          id?: string;
-          title?: string | null;
-          updated_at?: string | null;
-          user_id?: string;
-        };
-      };
-      folders: {
-        Insert: {
-          created_at?: string;
-          id?: string;
-          name: string;
+          name?: string | null;
           parent_id?: string | null;
+          type?: Database['public']['Enums']['file_type'];
           updated_at?: string | null;
           user_id?: string;
         };
         Relationships: [
           {
             columns: ['parent_id'];
-            foreignKeyName: 'folders_parent_id_fkey';
+            foreignKeyName: 'files_parent_id_fkey';
             isOneToOne: false;
             referencedColumns: ['id'];
-            referencedRelation: 'folders';
+            referencedRelation: 'files';
           },
         ];
         Row: {
+          content: Json | null;
           created_at: string;
+          description: string | null;
           id: string;
-          name: string;
+          name: string | null;
           parent_id: string | null;
+          type: Database['public']['Enums']['file_type'];
           updated_at: string | null;
           user_id: string;
         };
         Update: {
+          content?: Json | null;
           created_at?: string;
+          description?: string | null;
           id?: string;
-          name?: string;
+          name?: string | null;
           parent_id?: string | null;
+          type?: Database['public']['Enums']['file_type'];
           updated_at?: string | null;
           user_id?: string;
         };
@@ -1745,7 +1713,9 @@ export const Constants = {
     },
   },
   public: {
-    Enums: {},
+    Enums: {
+      file_type: ['file', 'folder'],
+    },
   },
   storage: {
     Enums: {
