@@ -2,7 +2,7 @@
 
 import { UserProfile } from '@clerk/nextjs';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { KeyIcon, InfoIcon } from 'lucide-react';
+import { KeyIcon, InfoIcon, BlocksIcon } from 'lucide-react';
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -10,13 +10,17 @@ import { z } from 'zod';
 import { useConfirm } from '@/components/providers/confirm-provider';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { updateUserApiKey } from '@/lib/actions/user.actions';
+import type { NotionConnectionStatus, NotionConnectionSummary } from '@/lib/models/notion-connection.model';
 import validateApiKeyWithServer from '@/lib/utils/validate-api-key';
 
 import ApiKeyRow from './api-key-row';
+import NotionConnectionRow from './notion-connection-row';
 
 type AccountProps = {
   hasClaudeApiKey: boolean;
   hasOpenaiApiKey: boolean;
+  notionConnection: NotionConnectionSummary | null;
+  notionStatus: NotionConnectionStatus | null;
 };
 
 type ServerValidation = {
@@ -142,7 +146,7 @@ function useApiKeyRow(provider: 'openai' | 'claude') {
   };
 }
 
-export default function Account({ hasClaudeApiKey, hasOpenaiApiKey }: AccountProps) {
+export default function Account({ hasClaudeApiKey, hasOpenaiApiKey, notionConnection, notionStatus }: AccountProps) {
   const openAiApiKeyRow = useApiKeyRow('openai');
   const claudeApiKeyRow = useApiKeyRow('claude');
 
@@ -185,6 +189,14 @@ export default function Account({ hasClaudeApiKey, hasOpenaiApiKey }: AccountPro
               </AlertDescription>
             </Alert>
           )}
+        </div>
+      </UserProfile.Page>
+
+      <UserProfile.Page url="/integrations" label="Integrations" labelIcon={<BlocksIcon size={16} />}>
+        <div className="space-y-4">
+          <h1 className="text-lg">Integrations</h1>
+
+          <NotionConnectionRow status={notionStatus} connection={notionConnection} />
         </div>
       </UserProfile.Page>
     </UserProfile>
