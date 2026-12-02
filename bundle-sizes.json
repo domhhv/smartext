@@ -1,34 +1,34 @@
 {
-  "generatedAt": "2026-11-30T17:22:17.744Z",
+  "generatedAt": "2026-12-02T16:01:45.688Z",
   "routes": {
     "/_not-found": {
-      "gzip": 1095829,
+      "gzip": 1095851,
       "raw": 3427917
     },
     "/_global-error": {
-      "gzip": 1095013,
-      "raw": 3425414
+      "gzip": 1095041,
+      "raw": 3425424
     },
     "/account/[[...account]]": {
-      "gzip": 1105133,
-      "raw": 3452696
+      "gzip": 1106629,
+      "raw": 3457485
     },
     "/login/[[...login]]": {
-      "gzip": 1095190,
+      "gzip": 1095213,
       "raw": 3425765
     },
     "/": {
-      "gzip": 1493584,
-      "raw": 4744464
+      "gzip": 1493567,
+      "raw": 4744557
     },
     "/register/[[...register]]": {
-      "gzip": 1095191,
+      "gzip": 1095213,
       "raw": 3425765
     }
   },
   "unit": "bytes",
   "shared": {
-    "gzip": 1094672,
+    "gzip": 1094694,
     "raw": 3424875
   }
 }
