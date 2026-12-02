@@ -76,6 +76,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@hookform/resolvers": "^7.0.7",
     "@lexical/extension": "^0.53.0",
+    "@lexical/headless": "^0.53.0",
     "@lexical/react": "^0.53.0",
     "@lexical/table": "^0.53.0",
     "@lexical/utils": "^0.53.0",

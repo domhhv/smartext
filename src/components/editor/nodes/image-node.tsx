@@ -9,9 +9,11 @@ import type {
   SerializedLexicalNode,
 } from 'lexical';
 import { DecoratorNode } from 'lexical';
-import type { JSX } from 'react';
+import { lazy, type JSX } from 'react';
 
-import ImageComponent from './image-component';
+const ImageComponent = lazy(() => {
+  return import('./image-component');
+});
 
 export type ImagePayload = {
   altText: string;

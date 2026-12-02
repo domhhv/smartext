@@ -23,9 +23,11 @@ import posthog from 'posthog-js';
 import * as React from 'react';
 
 import ImportMarkdownDialog from '@/components/custom/import-markdown-dialog';
+import ImportNotionDialog from '@/components/custom/import-notion-dialog';
 import PasteMarkdownDialog from '@/components/custom/paste-markdown-dialog';
 import TooltipButton from '@/components/custom/tooltip-button';
 import GithubIcon from '@/components/icons/github';
+import NotionIcon from '@/components/icons/notion';
 import SidebarDirectoryPlaceholder from '@/components/layout/sidebar-directory-placeholder';
 import SidebarDirectoryTree from '@/components/layout/sidebar-directory-tree';
 import { useDocument } from '@/components/providers/document-provider';
@@ -63,6 +65,7 @@ export default function Sidebar({ documents, folders, isAuthenticated, isDirecto
   const { setTheme, theme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   const [isImportMarkdownDialogOpen, setIsImportMarkdownDialogOpen] = React.useState(false);
+  const [isImportNotionDialogOpen, setIsImportNotionDialogOpen] = React.useState(false);
   const [isPasteMarkdownDialogOpen, setIsPasteMarkdownDialogOpen] = React.useState(false);
   const tooltipGroup = useTooltipGroup();
   const directoryTree = React.useMemo(() => {
@@ -298,6 +301,20 @@ export default function Sidebar({ documents, folders, isAuthenticated, isDirecto
                       <DropdownMenuItem
                         className="flex-col items-start gap-0.5 space-x-0"
                         onClick={() => {
+                          setIsImportNotionDialogOpen(true);
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <NotionIcon />
+                          Import from Notion
+                        </div>
+                        <p className="text-muted-foreground pl-6 text-xs">
+                          Choose Notion pages to import as new documents
+                        </p>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="flex-col items-start gap-0.5 space-x-0"
+                        onClick={() => {
                           setIsPasteMarkdownDialogOpen(true);
                         }}
                       >
@@ -383,6 +400,7 @@ export default function Sidebar({ documents, folders, isAuthenticated, isDirecto
       </aside>
 
       <ImportMarkdownDialog open={isImportMarkdownDialogOpen} onOpenChange={setIsImportMarkdownDialogOpen} />
+      <ImportNotionDialog open={isImportNotionDialogOpen} onOpenChange={setIsImportNotionDialogOpen} />
       <PasteMarkdownDialog open={isPasteMarkdownDialogOpen} onOpenChange={setIsPasteMarkdownDialogOpen} />
     </>
   );
