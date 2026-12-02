@@ -4,6 +4,9 @@
 
 CREATE TYPE "file_type" AS ENUM ('file', 'folder');
 
+-- External service a file was imported from; add a value per new import source
+CREATE TYPE "file_source_type" AS ENUM ('notion');
+
 -- Table Definition
 CREATE TABLE "files" (
     "id" UUID PRIMARY KEY DEFAULT "gen_random_uuid"(),
@@ -15,7 +18,13 @@ CREATE TABLE "files" (
     "parent_id" UUID REFERENCES "files" ("id") ON DELETE CASCADE,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT now(),
     "updated_at" TIMESTAMPTZ,
-    CONSTRAINT "files_folder_name_check" CHECK ("type" = 'file' OR "name" IS NOT NULL) -- noqa: CV10
+    "source_type" "file_source_type",
+    "source_id" TEXT,
+    "source_updated_at" TIMESTAMPTZ,
+    "source_synced_content" TEXT,
+    CONSTRAINT "files_folder_name_check" CHECK ("type" = 'file' OR "name" IS NOT NULL), -- noqa: CV10
+    CONSTRAINT "files_source_check" CHECK (("source_type" IS NULL) = ("source_id" IS NULL)),
+    CONSTRAINT "files_user_id_source_type_source_id_key" UNIQUE ("user_id", "source_type", "source_id")
 );
 
 -- Indexes for child lookups and per-user filtering

@@ -1113,6 +1113,7 @@ export type Database = {
       [_ in never]: never;
     };
     Enums: {
+      file_source_type: 'notion';
       file_type: 'file' | 'folder';
     };
     Functions: {
@@ -1127,6 +1128,10 @@ export type Database = {
           id?: string;
           name?: string | null;
           parent_id?: string | null;
+          source_id?: string | null;
+          source_synced_content?: string | null;
+          source_type?: Database['public']['Enums']['file_source_type'] | null;
+          source_updated_at?: string | null;
           type?: Database['public']['Enums']['file_type'];
           updated_at?: string | null;
           user_id?: string;
@@ -1147,6 +1152,10 @@ export type Database = {
           id: string;
           name: string | null;
           parent_id: string | null;
+          source_id: string | null;
+          source_synced_content: string | null;
+          source_type: Database['public']['Enums']['file_source_type'] | null;
+          source_updated_at: string | null;
           type: Database['public']['Enums']['file_type'];
           updated_at: string | null;
           user_id: string;
@@ -1158,6 +1167,10 @@ export type Database = {
           id?: string;
           name?: string | null;
           parent_id?: string | null;
+          source_id?: string | null;
+          source_synced_content?: string | null;
+          source_type?: Database['public']['Enums']['file_source_type'] | null;
+          source_updated_at?: string | null;
           type?: Database['public']['Enums']['file_type'];
           updated_at?: string | null;
           user_id?: string;
@@ -1714,6 +1727,7 @@ export const Constants = {
   },
   public: {
     Enums: {
+      file_source_type: ['notion'],
       file_type: ['file', 'folder'],
     },
   },
