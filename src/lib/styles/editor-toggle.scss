@@ -1,0 +1,52 @@
+$toggle-indent: 1.5em;
+$chevron-size: 0.4em;
+
+.editor-toggle {
+  margin: 0.25em 0;
+}
+
+.editor-toggle-title {
+  position: relative;
+  padding-left: $toggle-indent;
+  min-height: 1.25em;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.45em;
+    left: 0.4em;
+    width: $chevron-size;
+    height: $chevron-size;
+    border-right: 0.12em solid currentColor;
+    border-bottom: 0.12em solid currentColor;
+    opacity: 0.6;
+    cursor: pointer;
+    transform: rotate(-45deg);
+    transition: transform 150ms ease;
+  }
+
+  &:hover::before {
+    opacity: 1;
+  }
+
+  &:has(> br:only-child)::after {
+    content: 'Toggle';
+    position: absolute;
+    top: 0;
+    left: $toggle-indent;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
+
+.editor-toggle[data-open='true'] > .editor-toggle-title::before {
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+.editor-toggle-content {
+  padding-left: $toggle-indent;
+}
+
+.editor-toggle[data-open='false'] > .editor-toggle-content {
+  display: none;
+}

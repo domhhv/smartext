@@ -49,6 +49,7 @@ import {
   TextInitialIcon,
   PaintBucketIcon,
   TypeOutlineIcon,
+  ListCollapseIcon,
   LoaderCircleIcon,
   StrikethroughIcon,
   MessageSquareIcon,
@@ -83,6 +84,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { updateDocument } from '@/lib/actions/document.actions';
 import OPEN_INSERT_TABLE_POPOVER_COMMAND from '@/lib/constants/editor-custom-commands';
+import INSERT_TOGGLE_COMMAND from '@/lib/constants/editor-insert-toggle-command';
 import { default as KBD } from '@/lib/constants/editor-shortcuts';
 import type { Alignment } from '@/lib/constants/editor-toolbar-alignments';
 import ELEMENT_FORMAT_OPTIONS from '@/lib/constants/editor-toolbar-alignments';
@@ -726,6 +728,18 @@ export default function ToolbarEditorPlugin() {
           }}
         >
           <ImageIcon />
+        </TooltipButton>
+
+        <TooltipButton
+          {...tooltipGroup.getTooltipProps()}
+          variant="ghost"
+          tooltip="Insert toggle"
+          aria-label="Insert toggle"
+          onClick={() => {
+            editor.dispatchCommand(INSERT_TOGGLE_COMMAND, undefined);
+          }}
+        >
+          <ListCollapseIcon />
         </TooltipButton>
 
         <InsertImageDialog open={isInsertImageDialogOpen} onOpenChange={setIsInsertImageDialogOpen} />

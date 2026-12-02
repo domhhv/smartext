@@ -1,5 +1,10 @@
 import { HorizontalRuleNode, $isHorizontalRuleNode, $createHorizontalRuleNode } from '@lexical/extension';
-import type { ElementTransformer, TextMatchTransformer, TextFormatTransformer } from '@lexical/markdown';
+import type {
+  ElementTransformer,
+  TextMatchTransformer,
+  TextFormatTransformer,
+  MultilineElementTransformer,
+} from '@lexical/markdown';
 import {
   CHECK_LIST,
   $convertToMarkdownString,
@@ -19,9 +24,20 @@ import {
   TableCellHeaderStates,
 } from '@lexical/table';
 import type { TextNode, LexicalNode } from 'lexical';
-import { $isTextNode, $createTextNode, $isParagraphNode } from 'lexical';
+import { $isTextNode, $isElementNode, $createTextNode, $isParagraphNode } from 'lexical';
 
 import { ImageNode, $isImageNode, $createImageNode } from '@/components/editor/nodes/image-node';
+import {
+  ToggleTitleNode,
+  ToggleContentNode,
+  $isToggleTitleNode,
+  ToggleContainerNode,
+  $isToggleContentNode,
+  $createToggleTitleNode,
+  $isToggleContainerNode,
+  $createToggleContentNode,
+  $createToggleContainerNode,
+} from '@/components/editor/nodes/toggle-node';
 
 const TABLE_ROW_REG_EXP = /^(?:\|)(.+)(?:\|)\s?$/;
 const UNESCAPED_PIPE_REG_EXP = /(?<!\\)\|/;
@@ -285,7 +301,101 @@ const IMAGE: TextMatchTransformer = {
   },
 };
 
+const TOGGLE_START_REG_EXP = /^<details\b[^>]*>\s*$/;
+const TOGGLE_END_REG_EXP = /^<\/details>\s*$/;
+const TOGGLE_SUMMARY_REG_EXP = /^<summary>(.*)<\/summary>\s*$/;
+
+function $convertMarkdownToToggleTitle(markdown: string) {
+  const titleNode = $createToggleTitleNode();
+  const scratchNode = $createToggleContentNode();
+
+  $convertFromMarkdownString(markdown, ENHANCED_LEXICAL_TRANSFORMERS, scratchNode);
+
+  const firstBlock = scratchNode.getFirstChild();
+
+  if ($isElementNode(firstBlock)) {
+    titleNode.append(...firstBlock.getChildren());
+  }
+
+  return titleNode;
+}
+
+/**
+ * Toggles are written as HTML details blocks, the closest thing Markdown has to a collapsible section:
+ * <details> (or <details open>), <summary>Title</summary>, the content as Markdown, then </details>.
+ * Nested toggles are matched by depth.
+ */
+const TOGGLE: MultilineElementTransformer = {
+  dependencies: [ToggleContainerNode, ToggleTitleNode, ToggleContentNode],
+  regExpEnd: TOGGLE_END_REG_EXP,
+  regExpStart: TOGGLE_START_REG_EXP,
+  type: 'multiline-element',
+  export: (node) => {
+    if (!$isToggleContainerNode(node)) {
+      return null;
+    }
+
+    const [title, content] = node.getChildren();
+    const titleMarkdown = $isToggleTitleNode(title)
+      ? $convertToMarkdownString(ENHANCED_LEXICAL_TRANSFORMERS, title)
+      : '';
+    const contentMarkdown = $isToggleContentNode(content)
+      ? $convertToMarkdownString(ENHANCED_LEXICAL_TRANSFORMERS, content)
+      : '';
+
+    return [
+      node.getOpen() ? '<details open>' : '<details>',
+      `<summary>${titleMarkdown.replace(/\n/g, ' ')}</summary>`,
+      '',
+      contentMarkdown,
+      '',
+      '</details>',
+    ].join('\n');
+  },
+  handleImportAfterStartMatch: ({ lines, rootNode, startLineIndex, startMatch }) => {
+    let depth = 1;
+    let endLineIndex = startLineIndex + 1;
+
+    for (; endLineIndex < lines.length; endLineIndex++) {
+      const line = lines[endLineIndex] ?? '';
+
+      if (TOGGLE_START_REG_EXP.test(line)) {
+        depth += 1;
+      } else if (TOGGLE_END_REG_EXP.test(line)) {
+        depth -= 1;
+
+        if (depth === 0) {
+          break;
+        }
+      }
+    }
+
+    const innerLines = lines.slice(startLineIndex + 1, endLineIndex);
+    const summaryLineIndex = innerLines.findIndex((line) => {
+      return line.trim() !== '';
+    });
+    const summaryMatch = innerLines[summaryLineIndex]?.match(TOGGLE_SUMMARY_REG_EXP);
+    const contentLines = summaryMatch ? innerLines.slice(summaryLineIndex + 1) : innerLines;
+    const contentNode = $createToggleContentNode();
+
+    $convertFromMarkdownString(contentLines.join('\n').trim(), ENHANCED_LEXICAL_TRANSFORMERS, contentNode, true);
+
+    rootNode.append(
+      $createToggleContainerNode(/\sopen\b/.test(startMatch[0])).append(
+        $convertMarkdownToToggleTitle(summaryMatch?.[1] ?? ''),
+        contentNode
+      )
+    );
+
+    return [true, Math.min(endLineIndex, lines.length - 1)];
+  },
+  replace: () => {
+    return false;
+  },
+};
+
 const ENHANCED_LEXICAL_TRANSFORMERS = [
+  TOGGLE,
   CHECK_LIST,
   HR,
   TABLE,

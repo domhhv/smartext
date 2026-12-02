@@ -16,19 +16,23 @@ import { FileWarningIcon } from 'lucide-react';
 import posthog from 'posthog-js';
 import * as React from 'react';
 
+import CheckListShortcutPlugin from '@/components/editor/plugins/check-list-shortcut-plugin';
 import FloatingLinkEditorPlugin from '@/components/editor/plugins/floating-link-editor-plugin';
 import ImagesPlugin from '@/components/editor/plugins/images-plugin';
 import ShortcutsPlugin from '@/components/editor/plugins/shortcuts-plugin';
 import TableActionMenuPlugin from '@/components/editor/plugins/table-action-menu-plugin';
 import TableCellResizerPlugin from '@/components/editor/plugins/table-cell-resizer-plugin';
 import TableHoverActionsPlugin from '@/components/editor/plugins/table-hover-actions-plugin';
+import TogglePlugin from '@/components/editor/plugins/toggle-plugin';
 import ToolbarPlugin from '@/components/editor/plugins/toolbar-editor-plugin';
 import '@/lib/styles/editor-check-list.scss';
 import '@/lib/styles/editor-table.scss';
+import '@/lib/styles/editor-toggle.scss';
 import { ChatStatusContext } from '@/components/providers/chat-status-provider';
 import { useDocument } from '@/components/providers/document-provider';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import EDITOR_MARKDOWN_SHORTCUT_TRANSFORMERS from '@/lib/constants/editor-markdown-shortcut-transformers';
 import editorSampleContents, { type SampleContentKey } from '@/lib/constants/editor-sample-contents';
 import ENHANCED_LEXICAL_TRANSFORMERS from '@/lib/constants/enhanced-lexical-transformers';
 import { resetEditorSelection } from '@/lib/utils/editor-helpers';
@@ -141,10 +145,12 @@ export default function Editor() {
       <ImagesPlugin />
       <ShortcutsPlugin />
       <CheckListPlugin />
+      <CheckListShortcutPlugin />
+      <TogglePlugin />
       <TabIndentationPlugin />
       <LinkPlugin validateUrl={validateUrl} />
       <OnChangePlugin onChange={handleEditorChange} />
-      <MarkdownShortcutPlugin transformers={ENHANCED_LEXICAL_TRANSFORMERS} />
+      <MarkdownShortcutPlugin transformers={EDITOR_MARKDOWN_SHORTCUT_TRANSFORMERS} />
       {floatingAnchorElem && (
         <>
           <FloatingLinkEditorPlugin anchor={floatingAnchorElem} />
