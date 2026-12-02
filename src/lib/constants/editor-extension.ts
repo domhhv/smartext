@@ -5,11 +5,34 @@ import { LinkNode, AutoLinkNode } from '@lexical/link';
 import { ListNode, ListItemNode } from '@lexical/list';
 import { QuoteNode, HeadingNode } from '@lexical/rich-text';
 import { TableNode, TableExtension } from '@lexical/table';
-import { $isRootNode, LineBreakNode, defineExtension, $createParagraphNode } from 'lexical';
+import { mergeRegister } from '@lexical/utils';
+import { $isRootNode, LineBreakNode, defineExtension, type LexicalEditor, $createParagraphNode } from 'lexical';
 import { toast } from 'sonner';
 
 import { ImageNode } from '@/components/editor/nodes/image-node';
+import {
+  ToggleTitleNode,
+  ToggleContentNode,
+  ToggleContainerNode,
+  registerToggleTransforms,
+} from '@/components/editor/nodes/toggle-node';
 import getErrorMessage from '@/lib/utils/get-error-message';
+
+function registerTableParagraphTransform(editor: LexicalEditor) {
+  return editor.registerNodeTransform(TableNode, (tableNode) => {
+    if (!$isRootNode(tableNode.getParent())) {
+      return;
+    }
+
+    if (tableNode.getPreviousSibling() === null) {
+      tableNode.insertBefore($createParagraphNode());
+    }
+
+    if (tableNode.getNextSibling() === null) {
+      tableNode.insertAfter($createParagraphNode());
+    }
+  });
+}
 
 const LEXICAL_EDITOR_EXTENSION = defineExtension({
   dependencies: [HistoryExtension, HorizontalRuleExtension, TableExtension],
@@ -27,6 +50,9 @@ const LEXICAL_EDITOR_EXTENSION = defineExtension({
       HorizontalRuleNode,
       LineBreakNode,
       ImageNode,
+      ToggleContainerNode,
+      ToggleTitleNode,
+      ToggleContentNode,
     ];
   },
   onError: (error) => {
@@ -35,19 +61,7 @@ const LEXICAL_EDITOR_EXTENSION = defineExtension({
     });
   },
   register: (editor) => {
-    return editor.registerNodeTransform(TableNode, (tableNode) => {
-      if (!$isRootNode(tableNode.getParent())) {
-        return;
-      }
-
-      if (tableNode.getPreviousSibling() === null) {
-        tableNode.insertBefore($createParagraphNode());
-      }
-
-      if (tableNode.getNextSibling() === null) {
-        tableNode.insertAfter($createParagraphNode());
-      }
-    });
+    return mergeRegister(registerToggleTransforms(editor), registerTableParagraphTransform(editor));
   },
   theme: {
     hr: 'border-t border-slate-200 my-4',
