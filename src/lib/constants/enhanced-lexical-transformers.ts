@@ -24,6 +24,7 @@ import { $isTextNode, $createTextNode, $isParagraphNode } from 'lexical';
 import { ImageNode, $isImageNode, $createImageNode } from '@/components/editor/nodes/image-node';
 
 const TABLE_ROW_REG_EXP = /^(?:\|)(.+)(?:\|)\s?$/;
+const UNESCAPED_PIPE_REG_EXP = /(?<!\\)\|/;
 const TABLE_ROW_DIVIDER_REG_EXP = /^(\| ?:?-*:? ?)+\|\s?$/;
 
 function getTableColumnsSize(table: TableNode) {
@@ -47,7 +48,12 @@ function mapToTableCells(textContent: string) {
     return null;
   }
 
-  return match[1].split('|').map($createTableCell);
+  return match[1]
+    .split(UNESCAPED_PIPE_REG_EXP)
+    .map((cellContent) => {
+      return cellContent.replace(/\\\|/g, '|');
+    })
+    .map($createTableCell);
 }
 
 const TABLE: ElementTransformer = {
@@ -72,7 +78,9 @@ const TABLE: ElementTransformer = {
 
       for (const cell of row.getChildren()) {
         if ($isTableCellNode(cell)) {
-          rowOutput.push($convertToMarkdownString(BASE_LEXICAL_TRANSFORMERS, cell).replace(/\n/g, '\\n'));
+          rowOutput.push(
+            $convertToMarkdownString(BASE_LEXICAL_TRANSFORMERS, cell).replace(/\n/g, '\\n').replace(/\|/g, '\\|')
+          );
 
           if (cell.__headerState === TableCellHeaderStates.ROW) {
             isHeaderRow = true;

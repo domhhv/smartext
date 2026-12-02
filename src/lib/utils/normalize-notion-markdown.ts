@@ -1,3 +1,5 @@
+import mapMarkdownOutsideCode from '@/lib/utils/map-markdown-outside-code';
+
 const QUOTE_TAGS = new Set(['callout', 'quote']);
 
 const UNWRAPPED_TAGS = new Set([
@@ -119,35 +121,6 @@ function replaceInlineTags(markdown: string) {
     .replace(/<\/?(u|p)>|<span\b[^>]*>|<\/span>/g, '');
 }
 
-function mapOutsideCodeFences(markdown: string, transform: (text: string) => string) {
-  const chunks: string[] = [];
-  let pendingLines: string[] = [];
-  let isInsideFence = false;
-
-  for (const line of markdown.split('\n')) {
-    const isFenceLine = CODE_FENCE_LINE_REGEX.test(line);
-
-    if (isFenceLine && !isInsideFence) {
-      chunks.push(transform(pendingLines.join('\n')));
-      pendingLines = [];
-    }
-
-    if (isInsideFence || isFenceLine) {
-      chunks.push(line);
-    } else {
-      pendingLines.push(line);
-    }
-
-    if (isFenceLine) {
-      isInsideFence = !isInsideFence;
-    }
-  }
-
-  chunks.push(transform(pendingLines.join('\n')));
-
-  return chunks.join('\n');
-}
-
 /**
  * Converts Notion-flavored Markdown (v2) into the plain Markdown that the editor's transformers understand.
  * Block tags are unwrapped and their tab-indented children are dedented; callouts and quotes become blockquotes.
@@ -156,7 +129,7 @@ export default function normalizeNotionMarkdown(notionMarkdown: string) {
   let attachmentCount = 0;
   let unsupportedBlockCount = 0;
 
-  const markdown = mapOutsideCodeFences(notionMarkdown, (text) => {
+  const markdown = mapMarkdownOutsideCode(notionMarkdown, (text) => {
     return replaceInlineTags(
       text.replace(ATTACHMENT_TAG_REGEX, () => {
         attachmentCount += 1;
@@ -241,9 +214,8 @@ export default function normalizeNotionMarkdown(notionMarkdown: string) {
 
   return {
     warnings,
-    markdown: lines
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim(),
+    markdown: mapMarkdownOutsideCode(lines.join('\n'), (text) => {
+      return text.replace(/\n{3,}/g, '\n\n');
+    }).trim(),
   };
 }

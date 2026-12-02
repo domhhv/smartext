@@ -8,6 +8,7 @@ import * as React from 'react';
 import { toast } from 'sonner';
 
 import { useConfirm } from '@/components/providers/confirm-provider';
+import { useDocument } from '@/components/providers/document-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,6 +52,7 @@ function formatWarnings(warnings: string[]) {
 
 function ImportNotionDialogContent({ onClose, parentFolderId }: ImportNotionDialogContentProps) {
   const { confirm } = useConfirm();
+  const { activeDocument, reloadDocumentAfterUpdate } = useDocument();
   const [query, setQuery] = React.useState('');
   const [pages, setPages] = React.useState<NotionPageSummary[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
@@ -138,7 +140,7 @@ function ImportNotionDialogContent({ onClose, parentFolderId }: ImportNotionDial
       const confirmed = await confirm({
         cancelText: 'Cancel',
         confirmText: 'Replace',
-        description: `${reimportedCount} of the selected pages ${reimportedCount === 1 ? 'was' : 'were'} imported before. Importing again replaces those documents and their imported subpages with the current Notion content, including any edits made in Smartext.`,
+        description: `${reimportedCount} of the selected pages ${reimportedCount === 1 ? 'was' : 'were'} imported before. Importing again replaces those documents with their current Notion content, including any edits made in Smartext. Subpages imported before are kept as they are.`,
         title: 'Replace imported documents?',
         variant: 'destructive',
       });
@@ -162,6 +164,14 @@ function ImportNotionDialogContent({ onClose, parentFolderId }: ImportNotionDial
         return setStatus('not_connected');
       }
 
+      const replacedActiveFile = result.files.find(({ id, replaced }) => {
+        return replaced && id === activeDocument?.id;
+      });
+
+      if (replacedActiveFile) {
+        reloadDocumentAfterUpdate({ documentId: replacedActiveFile.id, updatedAt: replacedActiveFile.updatedAt });
+      }
+
       posthog.capture('documents_imported_from_notion', { count: result.files.length });
       toast.success(
         result.files.length === 1
@@ -170,7 +180,7 @@ function ImportNotionDialogContent({ onClose, parentFolderId }: ImportNotionDial
       );
 
       if (result.warnings.length > 0) {
-        toast.warning('Some content could not be imported', {
+        toast.warning('Imported with notes', {
           description: formatWarnings(result.warnings),
         });
       }

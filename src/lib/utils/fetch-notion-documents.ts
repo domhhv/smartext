@@ -21,7 +21,7 @@ function getSubpageIds(notionMarkdown: string) {
   });
 }
 
-async function fetchNotionDocument(notion: Client, pageId: string) {
+async function fetchNotionDocument(notion: Client, pageId: string, isSubpage: boolean) {
   const [page, pageMarkdown] = await Promise.all([
     notion.pages.retrieve({ page_id: pageId }),
     notion.pages.retrieveMarkdown({ markdown_version: 'v2', page_id: pageId }),
@@ -38,6 +38,7 @@ async function fetchNotionDocument(notion: Client, pageId: string) {
 
   const document: ImportedDocument = {
     markdown,
+    replaceExisting: !isSubpage,
     sourceId: page.id,
     sourceUpdatedAt: isFullPage(page) ? page.last_edited_time : null,
     title,
@@ -75,7 +76,7 @@ export default async function fetchNotionDocuments(notion: Client, pageIds: stri
     }
 
     try {
-      const { document, subpageIds } = await fetchNotionDocument(notion, next.id);
+      const { document, subpageIds } = await fetchNotionDocument(notion, next.id, next.isSubpage);
 
       documents.push(document);
       queue.push(

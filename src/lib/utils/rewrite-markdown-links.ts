@@ -1,9 +1,17 @@
+import mapMarkdownOutsideCode from '@/lib/utils/map-markdown-outside-code';
+
 const MARKDOWN_LINK_REGEX = /(?<!!)\[([^\]]*)\]\(<?([^)\s>]+)>?\)/g;
 
 export default function rewriteMarkdownLinks(markdown: string, resolveUrl: (url: string) => string | null) {
-  return markdown.replace(MARKDOWN_LINK_REGEX, (match, text: string, url: string) => {
-    const resolvedUrl = resolveUrl(url);
+  return mapMarkdownOutsideCode(
+    markdown,
+    (text) => {
+      return text.replace(MARKDOWN_LINK_REGEX, (match, label: string, url: string) => {
+        const resolvedUrl = resolveUrl(url);
 
-    return resolvedUrl ? `[${text}](${resolvedUrl})` : match;
-  });
+        return resolvedUrl ? `[${label}](${resolvedUrl})` : match;
+      });
+    },
+    { skipInlineCode: true }
+  );
 }

@@ -11,35 +11,109 @@ import rewriteEditorStateLinks from '@/lib/utils/rewrite-editor-state-links';
 import rewriteMarkdownLinks from '@/lib/utils/rewrite-markdown-links';
 import type { Database } from '@db-types';
 
-/**
- * Earlier imports may link to pages that only exist in Smartext now, so their Notion links are pointed at the new documents.
- */
-async function relinkEarlierImports(
-  client: SupabaseClient<Database>,
-  source: ImportSource,
-  result: ImportResult,
-  resolveUrl: (url: string) => string | null
-) {
-  const importedNowIds = new Set(
-    result.files.map(({ id }) => {
-      return id;
-    })
-  );
-  const { data: earlierFiles, error } = await client.from('files').select('id, content').eq('source_type', source.type);
+const QUERY_CHUNK_SIZE = 50;
 
-  if (error) {
-    throw error;
+type ImportClient = SupabaseClient<Database>;
+
+type ImportDocumentsOptions = {
+  documents: ImportedDocument[];
+  parentId: string | null;
+  source: ImportSource;
+};
+
+function chunk<T>(items: T[]) {
+  const chunks: T[][] = [];
+
+  for (let i = 0; i < items.length; i += QUERY_CHUNK_SIZE) {
+    chunks.push(items.slice(i, i + QUERY_CHUNK_SIZE));
   }
 
-  for (const { content, id } of earlierFiles) {
-    if (importedNowIds.has(id) || typeof content !== 'string') {
-      continue;
+  return chunks;
+}
+
+function getLinkedSourceIds(documents: ImportedDocument[], source: ImportSource) {
+  const linkedSourceIds = new Set<string>();
+
+  for (const { markdown } of documents) {
+    rewriteMarkdownLinks(markdown, (url) => {
+      const linkedSourceId = source.getLinkedSourceId(url);
+
+      if (linkedSourceId) {
+        linkedSourceIds.add(linkedSourceId);
+      }
+
+      return null;
+    });
+  }
+
+  return linkedSourceIds;
+}
+
+async function getExistingFileIds(client: ImportClient, source: ImportSource, sourceIds: Iterable<string>) {
+  const existingFileIds = new Map<string, string>();
+
+  for (const sourceIdsChunk of chunk([...sourceIds])) {
+    const { data, error } = await client
+      .from('files')
+      .select('id, source_id')
+      .eq('source_type', source.type)
+      .in('source_id', sourceIdsChunk);
+
+    if (error) {
+      throw error;
     }
 
-    const relinkedContent = rewriteEditorStateLinks(content, resolveUrl);
+    for (const { id, source_id } of data) {
+      if (source_id) {
+        existingFileIds.set(source_id, id);
+      }
+    }
+  }
 
-    if (relinkedContent) {
-      const { error: updateError } = await client.from('files').update({ content: relinkedContent }).eq('id', id);
+  return existingFileIds;
+}
+
+/**
+ * Earlier imports may link to pages that only exist in Smartext now, so their links are pointed at the new documents.
+ * Candidates are found through the source content they were imported from, and an update only applies if the
+ * document has not been saved since it was read, so a concurrent save is never overwritten.
+ */
+async function relinkEarlierImports(
+  client: ImportClient,
+  source: ImportSource,
+  createdSourceIds: string[],
+  savedFileIds: Set<string>,
+  resolveUrl: (url: string) => string | null
+) {
+  for (const sourceIdsChunk of chunk(createdSourceIds)) {
+    const linkFilters = sourceIdsChunk.map((sourceId) => {
+      return `source_synced_content.ilike.*${source.getLinkFragment(sourceId)}*`;
+    });
+    const { data, error } = await client
+      .from('files')
+      .select('id, content, updated_at')
+      .eq('source_type', source.type)
+      .or(linkFilters.join(','));
+
+    if (error) {
+      throw error;
+    }
+
+    for (const { content, id, updated_at } of data) {
+      if (savedFileIds.has(id) || typeof content !== 'string') {
+        continue;
+      }
+
+      const relinkedContent = rewriteEditorStateLinks(content, resolveUrl);
+
+      if (!relinkedContent) {
+        continue;
+      }
+
+      const update = client.from('files').update({ content: relinkedContent }).eq('id', id);
+      const { error: updateError } = await (updated_at
+        ? update.eq('updated_at', updated_at)
+        : update.is('updated_at', null));
 
       if (updateError) {
         throw updateError;
@@ -47,12 +121,6 @@ async function relinkEarlierImports(
     }
   }
 }
-
-type ImportDocumentsOptions = {
-  documents: ImportedDocument[];
-  parentId: string | null;
-  source: ImportSource;
-};
 
 export default async function importDocuments({
   documents,
@@ -66,29 +134,21 @@ export default async function importDocuments({
   }
 
   const client = await createClerkSupabaseSsrClient();
-  const { data: importedFiles, error: importedFilesError } = await client
-    .from('files')
-    .select('id, source_id')
-    .eq('source_type', source.type);
-
-  if (importedFilesError) {
-    throw importedFilesError;
-  }
-
-  const existingFileIds = new Map(
-    importedFiles.flatMap(({ id, source_id }) => {
-      return source_id ? [[source_id, id] as const] : [];
-    })
+  const documentSourceIds = documents.map(({ sourceId }) => {
+    return sourceId;
+  });
+  const existingFileIds = await getExistingFileIds(
+    client,
+    source,
+    new Set([...documentSourceIds, ...getLinkedSourceIds(documents, source)])
   );
   const fileIds = new Map(existingFileIds);
 
-  for (const { sourceId } of documents) {
+  for (const sourceId of documentSourceIds) {
     if (!fileIds.has(sourceId)) {
       fileIds.set(sourceId, crypto.randomUUID());
     }
   }
-
-  const result: ImportResult = { files: [], warnings: [] };
 
   function resolveImportedFileUrl(url: string) {
     const linkedSourceId = source.getLinkedSourceId(url);
@@ -97,12 +157,24 @@ export default async function importDocuments({
     return linkedFileId ? `/?document=${linkedFileId}` : null;
   }
 
+  const result: ImportResult = { files: [], warnings: [] };
+  const createdSourceIds: string[] = [];
+  const savedFileIds = new Set<string>();
+  let keptFileCount = 0;
+
   for (const document of documents) {
     const fileId = fileIds.get(document.sourceId) ?? crypto.randomUUID();
-    const linkedMarkdown = rewriteMarkdownLinks(document.markdown, resolveImportedFileUrl);
+    const isExisting = existingFileIds.has(document.sourceId);
+
+    if (isExisting && !document.replaceExisting) {
+      keptFileCount += 1;
+      continue;
+    }
+
     const { markdown, skippedImageCount } = await rehostMarkdownImages({
       client,
-      markdown: linkedMarkdown,
+      isTrustedUrl: source.isTrustedAssetUrl,
+      markdown: rewriteMarkdownLinks(document.markdown, resolveImportedFileUrl),
       pathPrefix: `${userId}/${fileId}`,
     });
 
@@ -115,15 +187,24 @@ export default async function importDocuments({
       source_updated_at: document.sourceUpdatedAt,
     };
 
-    const { error } = existingFileIds.has(document.sourceId)
-      ? await client.from('files').update(fields).eq('id', fileId)
-      : await client.from('files').insert({ ...fields, id: fileId, parent_id: parentId });
+    const { data, error } = isExisting
+      ? await client.from('files').update(fields).eq('id', fileId).select('updated_at').single()
+      : await client
+          .from('files')
+          .insert({ ...fields, id: fileId, parent_id: parentId })
+          .select('updated_at')
+          .single();
 
     if (error) {
       throw error;
     }
 
-    result.files.push({ id: fileId, name: document.title });
+    if (!isExisting) {
+      createdSourceIds.push(document.sourceId);
+    }
+
+    savedFileIds.add(fileId);
+    result.files.push({ id: fileId, name: document.title, replaced: isExisting, updatedAt: data.updated_at });
     result.warnings.push(...document.warnings);
 
     if (skippedImageCount > 0) {
@@ -131,12 +212,14 @@ export default async function importDocuments({
     }
   }
 
-  const hasNewFiles = documents.some(({ sourceId }) => {
-    return !existingFileIds.has(sourceId);
-  });
+  if (keptFileCount > 0) {
+    result.warnings.push(
+      `${keptFileCount} subpage(s) were imported before and kept as they are. Select them to update them from the source.`
+    );
+  }
 
-  if (hasNewFiles) {
-    await relinkEarlierImports(client, source, result, resolveImportedFileUrl);
+  if (createdSourceIds.length > 0) {
+    await relinkEarlierImports(client, source, createdSourceIds, savedFileIds, resolveImportedFileUrl);
   }
 
   revalidatePath('/');
