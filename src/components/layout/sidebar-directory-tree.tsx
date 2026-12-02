@@ -32,7 +32,9 @@ import Link from 'next/link';
 import * as React from 'react';
 
 import ImportMarkdownDialog from '@/components/custom/import-markdown-dialog';
+import ImportNotionDialog from '@/components/custom/import-notion-dialog';
 import PasteMarkdownDialog from '@/components/custom/paste-markdown-dialog';
+import NotionIcon from '@/components/icons/notion';
 import SidebarDocumentLinkButton from '@/components/layout/sidebar-document-link-button';
 import { useDocument } from '@/components/providers/document-provider';
 import { useSidebar } from '@/components/providers/sidebar-provider';
@@ -358,6 +360,7 @@ function SidebarFolderItem({ folder }: { folder: FolderNode }) {
     toggleFolderExpansion,
   } = useDocument();
   const [isImportMarkdownDialogOpen, setIsImportMarkdownDialogOpen] = React.useState(false);
+  const [isImportNotionDialogOpen, setIsImportNotionDialogOpen] = React.useState(false);
   const [isPasteMarkdownDialogOpen, setIsPasteMarkdownDialogOpen] = React.useState(false);
 
   const isExpanded = expandedFolderIds.has(folder.id);
@@ -538,6 +541,18 @@ function SidebarFolderItem({ folder }: { folder: FolderNode }) {
               <DropdownMenuItem
                 className="flex-col items-start gap-0.5 space-x-0"
                 onClick={() => {
+                  setIsImportNotionDialogOpen(true);
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <NotionIcon />
+                  Import from Notion
+                </div>
+                <p className="text-muted-foreground pl-6 text-xs">Choose Notion pages to import into this folder</p>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="flex-col items-start gap-0.5 space-x-0"
+                onClick={() => {
                   setIsPasteMarkdownDialogOpen(true);
                 }}
               >
@@ -568,6 +583,11 @@ function SidebarFolderItem({ folder }: { folder: FolderNode }) {
           parentFolderId={folder.id}
           open={isImportMarkdownDialogOpen}
           onOpenChange={setIsImportMarkdownDialogOpen}
+        />
+        <ImportNotionDialog
+          parentFolderId={folder.id}
+          open={isImportNotionDialogOpen}
+          onOpenChange={setIsImportNotionDialogOpen}
         />
         <PasteMarkdownDialog
           parentFolderId={folder.id}

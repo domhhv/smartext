@@ -51,6 +51,11 @@ type MoveDirectoryItemOptions = MoveDialogTarget & {
   destinationFolderId: string | null;
 };
 
+type DocumentReloadRequest = {
+  documentId: string;
+  updatedAt: string | null;
+};
+
 type DocumentContextType = {
   activeDocument: FileItem | null;
   activeDropdownDocumentId: string | null;
@@ -74,6 +79,7 @@ type DocumentContextType = {
   openDocumentDialog: (options?: DirectoryDialogOptions) => void;
   openFolderDialog: (options?: DirectoryDialogOptions) => void;
   openMoveDialog: (target: MoveDialogTarget) => void;
+  reloadDocumentAfterUpdate: (request: DocumentReloadRequest) => void;
   setDocumentIdInteractedWith: (documentId: string) => void;
   setFolderIdInteractedWith: (folderId: string) => void;
   toggleFolderExpansion: (folderId: string) => void;
@@ -133,14 +139,25 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
   const [isMovingToFolder, setIsMovingToFolder] = React.useState(false);
   const [isEditorEmpty, setIsEditorEmpty] = React.useState(true);
   const [hasUnsavedEditorChanges, setHasUnsavedEditorChanges] = React.useState(false);
+  const [documentReloadRequest, setDocumentReloadRequest] = React.useState<DocumentReloadRequest | null>(null);
   const loadedDocumentIdRef = React.useRef<string | null | undefined>(undefined);
+  const handledReloadRequestRef = React.useRef<DocumentReloadRequest | null>(null);
   const pendingCreatedDocumentIdRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     const activeDocumentId = activeDocument?.id ?? null;
+    const isReloadRequested =
+      documentReloadRequest !== null &&
+      documentReloadRequest !== handledReloadRequestRef.current &&
+      documentReloadRequest.documentId === activeDocumentId &&
+      new Date(activeDocument?.updatedAt ?? 0) >= new Date(documentReloadRequest.updatedAt ?? 0);
 
-    if (loadedDocumentIdRef.current === activeDocumentId) {
+    if (loadedDocumentIdRef.current === activeDocumentId && !isReloadRequested) {
       return;
+    }
+
+    if (isReloadRequested) {
+      handledReloadRequestRef.current = documentReloadRequest;
     }
 
     loadedDocumentIdRef.current = activeDocumentId;
@@ -162,7 +179,11 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
     }
 
     editor.setEditorState(editor.parseEditorState(activeDocument.content || ''));
-  }, [editor, activeDocument]);
+
+    if (isReloadRequested) {
+      setHasUnsavedEditorChanges(false);
+    }
+  }, [editor, activeDocument, documentReloadRequest]);
 
   React.useEffect(() => {
     setHasUnsavedEditorChanges(false);
@@ -774,6 +795,7 @@ export default function DocumentProvider({ children, documents, folders, isAuthe
       openDocumentDialog,
       openFolderDialog,
       openMoveDialog,
+      reloadDocumentAfterUpdate: setDocumentReloadRequest,
       setDocumentIdInteractedWith,
       setFolderIdInteractedWith,
       toggleFolderExpansion,
