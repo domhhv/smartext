@@ -1,12 +1,15 @@
-import { mergeRegister } from '@lexical/utils';
+import { mergeRegister, $findMatchingParent } from '@lexical/utils';
 import {
   ElementNode,
   $isRootNode,
   type Spread,
   type NodeKey,
+  $getSelection,
   $isElementNode,
+  setDOMUnmanaged,
   $isParagraphNode,
   type LexicalNode,
+  $isRangeSelection,
   type LexicalEditor,
   $createParagraphNode,
   type DOMExportOutput,
@@ -14,8 +17,6 @@ import {
   type LexicalUpdateJSON,
   type SerializedElementNode,
 } from 'lexical';
-
-const TOGGLE_ICON_HIT_AREA_PX = 24;
 
 type SerializedToggleContainerNode = Spread<{ open: boolean }, SerializedElementNode>;
 
@@ -52,17 +53,43 @@ export class ToggleContainerNode extends ElementNode {
     this.__open = open;
   }
 
-  createDOM() {
+  createDOM(_config: unknown, editor: LexicalEditor) {
     const dom = document.createElement('div');
     dom.className = 'editor-toggle';
     dom.dataset.open = String(this.__open);
 
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'editor-toggle-button';
+    button.contentEditable = 'false';
+    button.setAttribute('aria-label', 'Toggle content');
+    button.setAttribute('aria-expanded', String(this.__open));
+    button.setAttribute('aria-keyshortcuts', 'Meta+Enter Control+Enter');
+    button.addEventListener('mousedown', (event) => {
+      event.preventDefault();
+    });
+    button.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+    });
+    button.addEventListener('click', () => {
+      editor.update(() => {
+        this.getLatest().toggleOpen();
+      });
+    });
+    setDOMUnmanaged(button);
+    dom.append(button);
+
     return dom;
+  }
+
+  getDOMSlot(element: HTMLElement) {
+    return super.getDOMSlot(element).withAfter(element.querySelector(':scope > .editor-toggle-button'));
   }
 
   updateDOM(prevNode: ToggleContainerNode, dom: HTMLElement) {
     if (prevNode.__open !== this.__open) {
       dom.dataset.open = String(this.__open);
+      dom.querySelector(':scope > .editor-toggle-button')?.setAttribute('aria-expanded', String(this.__open));
     }
 
     return false;
@@ -97,8 +124,27 @@ export class ToggleContainerNode extends ElementNode {
     return writable;
   }
 
+  /**
+   * Collapsing moves a caret inside the content to the title, so it never ends up in hidden text.
+   */
   toggleOpen() {
-    return this.setOpen(!this.getOpen());
+    const container = this.setOpen(!this.getOpen());
+    const selection = $getSelection();
+    const [title, content] = container.getChildren();
+
+    if (!container.getOpen() && $isRangeSelection(selection) && $isToggleTitleNode(title)) {
+      const isInsideContent = [selection.anchor, selection.focus].some((point) => {
+        return $findMatchingParent(point.getNode(), (node) => {
+          return node.is(content);
+        });
+      });
+
+      if (isInsideContent) {
+        title.selectEnd();
+      }
+    }
+
+    return container;
   }
 }
 
@@ -128,27 +174,9 @@ export class ToggleTitleNode extends ElementNode {
     };
   }
 
-  createDOM(_config: unknown, editor: LexicalEditor) {
+  createDOM() {
     const dom = document.createElement('div');
     dom.className = 'editor-toggle-title';
-
-    dom.addEventListener('click', (event) => {
-      const isIconClick =
-        event.target === dom && event.clientX - dom.getBoundingClientRect().left <= TOGGLE_ICON_HIT_AREA_PX;
-
-      if (!isIconClick) {
-        return;
-      }
-
-      event.preventDefault();
-      editor.update(() => {
-        const container = this.getLatest().getParent();
-
-        if ($isToggleContainerNode(container)) {
-          container.toggleOpen();
-        }
-      });
-    });
 
     return dom;
   }

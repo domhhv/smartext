@@ -1,7 +1,11 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { mergeRegister } from '@lexical/utils';
+import { mergeRegister, $findMatchingParent } from '@lexical/utils';
 import {
   $getSelection,
+  isModifierMatch,
+  CONTROL_OR_META,
+  KEY_DOWN_COMMAND,
+  type LexicalNode,
   $isParagraphNode,
   $isRangeSelection,
   $isRootOrShadowRoot,
@@ -55,17 +59,39 @@ function $unwrapToggleOnBackspaceAtTitleStart(event: KeyboardEvent | null) {
     return false;
   }
 
-  const anchorNode = selection.anchor.getNode();
-  const titleNode = $isToggleTitleNode(anchorNode) ? anchorNode : anchorNode.getParent();
-  const isAtTitleStart = anchorNode === titleNode || anchorNode.getPreviousSibling() === null;
-  const containerNode = titleNode?.getParent();
+  let node: LexicalNode | null = selection.anchor.getNode();
 
-  if (!$isToggleTitleNode(titleNode) || !isAtTitleStart || !$isToggleContainerNode(containerNode)) {
+  while (node && !$isToggleTitleNode(node) && node.getPreviousSibling() === null) {
+    node = node.getParent();
+  }
+
+  const containerNode = node?.getParent();
+
+  if (!$isToggleTitleNode(node) || !$isToggleContainerNode(containerNode)) {
     return false;
   }
 
   event?.preventDefault();
   $unwrapToggleContainerNode(containerNode)?.selectStart();
+
+  return true;
+}
+
+function $toggleOpenOnShortcut(event: KeyboardEvent) {
+  const selection = $getSelection();
+
+  if (event.key !== 'Enter' || !isModifierMatch(event, CONTROL_OR_META) || !$isRangeSelection(selection)) {
+    return false;
+  }
+
+  const containerNode = $findMatchingParent(selection.anchor.getNode(), $isToggleContainerNode);
+
+  if (!containerNode) {
+    return false;
+  }
+
+  event.preventDefault();
+  containerNode.toggleOpen();
 
   return true;
 }
@@ -76,6 +102,7 @@ export default function TogglePlugin() {
   React.useEffect(() => {
     return mergeRegister(
       editor.registerCommand(INSERT_TOGGLE_COMMAND, $insertToggle, COMMAND_PRIORITY_EDITOR),
+      editor.registerCommand(KEY_DOWN_COMMAND, $toggleOpenOnShortcut, COMMAND_PRIORITY_LOW),
       editor.registerCommand(KEY_BACKSPACE_COMMAND, $unwrapToggleOnBackspaceAtTitleStart, COMMAND_PRIORITY_LOW)
     );
   }, [editor]);

@@ -304,6 +304,52 @@ const IMAGE: TextMatchTransformer = {
 const TOGGLE_START_REG_EXP = /^<details\b[^>]*>\s*$/;
 const TOGGLE_END_REG_EXP = /^<\/details>\s*$/;
 const TOGGLE_SUMMARY_REG_EXP = /^<summary>(.*)<\/summary>\s*$/;
+const CODE_FENCE_START_REG_EXP = /^[ \t]*(`{3,})(.*)$/;
+
+/**
+ * Matches fences the way Lexical's CODE transformer does: a fence closes on a run of at least as many backticks, which
+ * may sit on the opening line itself.
+ */
+function getOpenedCodeFenceEnd(line: string) {
+  const [, fence, rest = ''] = line.match(CODE_FENCE_START_REG_EXP) ?? [];
+
+  if (!fence || new RegExp(`\`{${fence.length},}$`).test(rest)) {
+    return null;
+  }
+
+  return new RegExp(`^[ \\t]*\`{${fence.length},}$`);
+}
+
+function findToggleEndLineIndex(lines: string[], startLineIndex: number) {
+  let depth = 1;
+  let codeFenceEnd: RegExp | null = null;
+
+  for (let index = startLineIndex + 1; index < lines.length; index++) {
+    const line = lines[index] ?? '';
+
+    if (codeFenceEnd) {
+      if (codeFenceEnd.test(line)) {
+        codeFenceEnd = null;
+      }
+
+      continue;
+    }
+
+    codeFenceEnd = getOpenedCodeFenceEnd(line);
+
+    if (TOGGLE_START_REG_EXP.test(line)) {
+      depth += 1;
+    } else if (TOGGLE_END_REG_EXP.test(line)) {
+      depth -= 1;
+
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+
+  return lines.length;
+}
 
 function $convertMarkdownToToggleTitle(markdown: string) {
   const titleNode = $createToggleTitleNode();
@@ -323,22 +369,20 @@ function $convertMarkdownToToggleTitle(markdown: string) {
 /**
  * Toggles are written as HTML details blocks, the closest thing Markdown has to a collapsible section:
  * <details> (or <details open>), <summary>Title</summary>, the content as Markdown, then </details>.
- * Nested toggles are matched by depth.
+ * Nested toggles are matched by depth, ignoring tags inside fenced code.
  */
 const TOGGLE: MultilineElementTransformer = {
   dependencies: [ToggleContainerNode, ToggleTitleNode, ToggleContentNode],
   regExpEnd: TOGGLE_END_REG_EXP,
   regExpStart: TOGGLE_START_REG_EXP,
   type: 'multiline-element',
-  export: (node) => {
+  export: (node, traverseChildren) => {
     if (!$isToggleContainerNode(node)) {
       return null;
     }
 
     const [title, content] = node.getChildren();
-    const titleMarkdown = $isToggleTitleNode(title)
-      ? $convertToMarkdownString(ENHANCED_LEXICAL_TRANSFORMERS, title)
-      : '';
+    const titleMarkdown = $isToggleTitleNode(title) ? traverseChildren(title) : '';
     const contentMarkdown = $isToggleContentNode(content)
       ? $convertToMarkdownString(ENHANCED_LEXICAL_TRANSFORMERS, content)
       : '';
@@ -353,23 +397,7 @@ const TOGGLE: MultilineElementTransformer = {
     ].join('\n');
   },
   handleImportAfterStartMatch: ({ lines, rootNode, startLineIndex, startMatch }) => {
-    let depth = 1;
-    let endLineIndex = startLineIndex + 1;
-
-    for (; endLineIndex < lines.length; endLineIndex++) {
-      const line = lines[endLineIndex] ?? '';
-
-      if (TOGGLE_START_REG_EXP.test(line)) {
-        depth += 1;
-      } else if (TOGGLE_END_REG_EXP.test(line)) {
-        depth -= 1;
-
-        if (depth === 0) {
-          break;
-        }
-      }
-    }
-
+    const endLineIndex = findToggleEndLineIndex(lines, startLineIndex);
     const innerLines = lines.slice(startLineIndex + 1, endLineIndex);
     const summaryLineIndex = innerLines.findIndex((line) => {
       return line.trim() !== '';
