@@ -1,0 +1,69 @@
+$toggle-indent: 1.5em;
+$chevron-size: 0.4em;
+
+.editor-toggle {
+  position: relative;
+  margin: 0.25em 0;
+}
+
+.editor-toggle-button {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: $toggle-indent;
+  height: 1.25em;
+  border-radius: 0.25em;
+  cursor: pointer;
+  user-select: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0.45em;
+    left: 0.4em;
+    width: $chevron-size;
+    height: $chevron-size;
+    border-right: 0.12em solid currentColor;
+    border-bottom: 0.12em solid currentColor;
+    opacity: 0.6;
+    transform: rotate(-45deg);
+    transition: transform 150ms ease;
+  }
+
+  &:hover::before,
+  &:focus-visible::before {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+  }
+}
+
+.editor-toggle-title {
+  position: relative;
+  padding-left: $toggle-indent;
+  min-height: 1.25em;
+
+  &:has(> br:only-child)::after {
+    content: 'Toggle';
+    position: absolute;
+    top: 0;
+    left: $toggle-indent;
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}
+
+.editor-toggle[data-open='true'] > .editor-toggle-button::before {
+  transform: translateY(-0.1em) rotate(45deg);
+}
+
+.editor-toggle-content {
+  padding-left: $toggle-indent;
+}
+
+.editor-toggle[data-open='false'] > .editor-toggle-content {
+  display: none;
+}

@@ -1,6 +1,13 @@
 import mapMarkdownOutsideCode from '@/lib/utils/map-markdown-outside-code';
 
 const QUOTE_TAGS = new Set(['callout', 'quote']);
+const TOGGLE_TAGS = new Set(['details', 'toggle']);
+
+type OpenTag = {
+  isAwaitingToggleTitle: boolean;
+  isToggle: boolean;
+  name: string;
+};
 
 const UNWRAPPED_TAGS = new Set([
   'callout',
@@ -139,38 +146,64 @@ export default function normalizeNotionMarkdown(notionMarkdown: string) {
     );
   });
 
-  const openTags: string[] = [];
+  const openTags: OpenTag[] = [];
   const lines: string[] = [];
   let isInsideFence = false;
 
+  function getQuotePrefix() {
+    return '> '.repeat(
+      openTags.filter(({ name }) => {
+        return QUOTE_TAGS.has(name);
+      }).length
+    );
+  }
+
+  function emit(text: string, canBeToggleTitle = false) {
+    const innermostTag = openTags.at(-1);
+
+    if (innermostTag?.isAwaitingToggleTitle && text.trim()) {
+      innermostTag.isAwaitingToggleTitle = false;
+      lines.push(`<summary>${canBeToggleTitle ? text.trim().replace(/^#+\s+/, '') : ''}</summary>`, '');
+
+      if (canBeToggleTitle) {
+        return;
+      }
+    }
+
+    lines.push(text);
+  }
+
+  function dedent(line: string) {
+    return line.replace(new RegExp(`^\\t{0,${openTags.length}}`), '');
+  }
+
   for (const line of markdown.split('\n')) {
     if (isInsideFence || CODE_FENCE_LINE_REGEX.test(line)) {
-      const quotePrefix = '> '.repeat(
-        openTags.filter((tag) => {
-          return QUOTE_TAGS.has(tag);
-        }).length
-      );
-
       if (CODE_FENCE_LINE_REGEX.test(line)) {
         isInsideFence = !isInsideFence;
       }
 
-      lines.push(`${quotePrefix}${line.replace(new RegExp(`^\\t{0,${openTags.length}}`), '')}`);
+      emit(`${getQuotePrefix()}${dedent(line)}`);
       continue;
     }
 
     const closingTag = line.match(CLOSING_TAG_LINE_REGEX)?.[1];
 
     if (closingTag && UNWRAPPED_TAGS.has(closingTag)) {
-      openTags.splice(openTags.lastIndexOf(closingTag), 1);
+      const openTagIndex = openTags.findLastIndex(({ name }) => {
+        return name === closingTag;
+      });
+      const [openTag] = openTagIndex === -1 ? [] : openTags.splice(openTagIndex, 1);
+
+      if (openTag?.isToggle) {
+        lines.push(...(openTag.isAwaitingToggleTitle ? ['<summary></summary>'] : []), '', '</details>', '');
+      }
+
       continue;
     }
 
-    const quoteDepth = openTags.filter((tag) => {
-      return QUOTE_TAGS.has(tag);
-    }).length;
-    const prefix = '> '.repeat(quoteDepth);
-    const dedentedLine = line.replace(new RegExp(`^\\t{0,${openTags.length}}`), '');
+    const prefix = getQuotePrefix();
+    const dedentedLine = dedent(line);
     const [, openingTag, rest = ''] = dedentedLine.match(OPENING_TAG_LINE_REGEX) ?? [];
 
     if (openingTag && UNWRAPPED_TAGS.has(openingTag)) {
@@ -178,13 +211,19 @@ export default function normalizeNotionMarkdown(notionMarkdown: string) {
       const isSingleLine = rest.trimEnd().endsWith(closingTagSuffix);
       const content = isSingleLine ? rest.trimEnd().slice(0, -closingTagSuffix.length) : rest;
       const contentPrefix = QUOTE_TAGS.has(openingTag) ? `${prefix}> ` : prefix;
+      const isToggle = TOGGLE_TAGS.has(openingTag) && !isSingleLine && !prefix;
 
-      if (content.trim()) {
-        lines.push(`${contentPrefix}${content.trim()}`);
+      if (isToggle) {
+        emit('');
+        emit('<details>');
       }
 
       if (!isSingleLine) {
-        openTags.push(openingTag);
+        openTags.push({ isAwaitingToggleTitle: isToggle, isToggle, name: openingTag });
+      }
+
+      if (content.trim()) {
+        emit(`${contentPrefix}${content.trim()}`, true);
       }
 
       continue;
@@ -195,11 +234,11 @@ export default function normalizeNotionMarkdown(notionMarkdown: string) {
         unsupportedBlockCount += 1;
       }
 
-      lines.push(prefix.trimEnd());
+      emit(prefix.trimEnd());
       continue;
     }
 
-    lines.push(dedentedLine ? `${prefix}${dedentedLine}` : prefix.trimEnd());
+    emit(dedentedLine ? `${prefix}${dedentedLine}` : prefix.trimEnd(), true);
   }
 
   const warnings: string[] = [];
